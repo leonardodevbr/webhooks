@@ -22,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $account_id
  * @property string|null $slug
  * @property bool $notifications_enabled
+ * @property int $request_count
+ * @property Carbon|null $blocked_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * 
@@ -38,7 +40,9 @@ class Url extends Model
 
 	protected $casts = [
 		'account_id' => 'int',
-		'notifications_enabled' => 'bool'
+		'notifications_enabled' => 'bool',
+		'request_count' => 'int',
+		'blocked_at' => 'datetime'
 	];
 
 	protected $fillable = [
@@ -46,7 +50,9 @@ class Url extends Model
 		'ip_address',
 		'account_id',
 		'slug',
-		'notifications_enabled'
+		'notifications_enabled',
+		'request_count',
+		'blocked_at'
 	];
 
 	public function account(): BelongsTo
