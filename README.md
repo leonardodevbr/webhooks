@@ -1,95 +1,137 @@
-
 # Webhook Monitor
 
-## Descrição
+> **Projeto arquivado e sem manutenção.** O código fica disponível como referência. Não há suporte, correções de segurança nem instância pública em funcionamento. Se for usar, revise as dependências antes.
 
-O **Webhook Monitor** é uma aplicação desenvolvida para facilitar o monitoramento e gestão de webhooks em tempo real. O sistema permite que os usuários gerem URLs de webhook, recebam e visualizem notificações de novas requisições, e retransmitam as informações para outras URLs configuradas.
+## O que é
 
-## Funcionalidades
+Aplicação Laravel para capturar, inspecionar e retransmitir webhooks:
 
-- **Notificações em Tempo Real**: Receba notificações instantâneas no navegador para cada novo webhook recebido.
-- **Retransmissão Automática de Webhooks**: Configure URLs de destino para retransmitir automaticamente as requisições recebidas.
-- **Visualização Detalhada de Webhooks**: Acesse informações completas, como cabeçalhos, parâmetros de consulta e corpo da requisição.
-- **Forçar Retransmissão**: Em desenvolvimento, essa função permitirá retransmitir manualmente webhooks específicos.
-- **Interface Intuitiva**: Gerencie URLs de webhook e visualize detalhes de cada requisição em uma interface amigável.
+- **Captura**: gera uma URL única (`/{hash}` ou `/{slug}/{hash}`) que aceita qualquer método HTTP e grava cabeçalhos, query string e corpo de cada requisição.
+- **Visualização**: lista as requisições recebidas em tempo real, com detalhes, marcação de lida e exclusão.
+- **Retransmissão**: cadastra URLs de destino e reenvia cada webhook recebido, automaticamente ou manualmente.
+- **Notificação**: avisa o navegador a cada requisição nova via **Pusher** (WebSocket) e **Web Push** (VAPID), inclusive com a aba fechada.
+- **Contas e planos**: cadastro e login de usuários, URLs com slug próprio, planos de assinatura (cobrança via EfiPay) e painel administrativo de planos.
 
-## Requisitos do Sistema
+## Requisitos
 
-- **PHP 7.4+** (recomendado PHP 8.0+)
-- **Laravel 8+**
-- **MySQL** ou outro banco de dados compatível
-- **Pusher** (para notificações em tempo real)
-- **Node.js** (para execução de scripts de frontend)
+- PHP 8.2 ou superior, com as extensões padrão do Laravel (`mbstring`, `openssl`, `pdo`, `curl`, `gmp` recomendada para Web Push)
+- Composer 2
+- Laravel 11 (instalado pelo Composer)
+- Banco: MySQL 8 ou SQLite
+- Node.js 18+ e npm (build do front com Vite e Tailwind)
+- Conta no [Pusher Channels](https://pusher.com/channels) para as notificações em tempo real (opcional)
+- Conta na [EfiPay](https://sejaefi.com.br) só se for usar os planos pagos (opcional)
 
 ## Instalação
-
-### 1. Clonar o Repositório
 
 ```bash
 git clone https://github.com/leonardodevbr/webhooks.git
 cd webhooks
-```
 
-### 2. Configuração do Ambiente
-
-Copie o arquivo `.env.example` para `.env`:
-
-```bash
-cp .env.example .env
-```
-
-Edite o arquivo `.env` com as seguintes configurações:
-
-- Configurações de banco de dados:
-  ```env
-  DB_CONNECTION=mysql
-  DB_HOST=127.0.0.1
-  DB_PORT=3306
-  DB_DATABASE=seu_banco_de_dados
-  DB_USERNAME=seu_usuario
-  DB_PASSWORD=sua_senha
-  ```
-
-- Configurações do Pusher (para notificações em tempo real):
-  ```env
-  PUSHER_APP_ID=seu_app_id
-  PUSHER_APP_KEY=seu_app_key
-  PUSHER_APP_SECRET=seu_app_secret
-  PUSHER_APP_CLUSTER=seu_cluster
-  ```
-
-### 3. Instalar Dependências
-
-Instale as dependências do PHP e do Node.js:
-
-```bash
 composer install
-npm install && npm run dev
-```
+npm install
 
-### 4. Geração de Chave da Aplicação
-
-```bash
+cp .env.example .env
 php artisan key:generate
 ```
 
-### 5. Configuração do Banco de Dados
-
-Execute as migrações para criar as tabelas necessárias:
+Configure o banco no `.env` (veja a seção de variáveis) e rode:
 
 ```bash
 php artisan migrate
-```
-
-### 6. Iniciar o Servidor
-
-```bash
+php artisan db:seed          # cria os planos e o usuário administrador
+npm run build                # ou "npm run dev" durante o desenvolvimento
 php artisan serve
 ```
 
-A aplicação estará disponível em `http://localhost:8000`.
+A aplicação fica em `http://localhost:8000`. Para receber webhooks de serviços externos em ambiente local, exponha a porta com um túnel (Cloudflare Tunnel, ngrok etc.) e ajuste `APP_URL`.
 
-## Uso
+## Variáveis do `.env`
 
-- Acesse a interface web para gerar novas URLs de webhook, visualizar requisições recebidas e configurar retransmissões.
-- Use as URLs geradas em serviços externos para enviar webhooks e observar a recepção e tratamento em tempo real pelo sistema.
+### Aplicação e banco
+
+| Variável | Para que serve |
+|---|---|
+| `APP_NAME`, `APP_URL` | Nome exibido e URL pública. As URLs de webhook geradas usam `APP_URL`. |
+| `APP_KEY` | Gerada por `php artisan key:generate`. Nunca versione. |
+| `DB_CONNECTION` | `sqlite` (padrão) ou `mysql`. |
+| `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Usadas com `mysql`. Com `sqlite`, o banco fica em `database/database.sqlite`. |
+| `QUEUE_CONNECTION` | `database` por padrão. A fila processa retransmissões e notificações. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Usuário administrador criado pelo `AdminUserSeeder`. |
+
+### Pusher (notificação em tempo real)
+
+Crie um app em Pusher Channels e copie as credenciais da aba *App Keys*:
+
+| Variável | Para que serve |
+|---|---|
+| `BROADCAST_CONNECTION` | `pusher` para ativar; `log` para desligar. |
+| `PUSHER_APP_ID`, `PUSHER_KEY`, `PUSHER_SECRET` | Credenciais do app. O `PUSHER_SECRET` é sigiloso. |
+| `PUSHER_CLUSTER` | Cluster do app (ex.: `sa1`, `us2`). |
+| `PUSHER_CHANNEL` | Nome do canal em que o front escuta os eventos. Qualquer string. |
+
+Se o Pusher estiver indisponível ou mal configurado, o webhook continua sendo gravado; só a notificação falha.
+
+### Web Push (VAPID)
+
+O Web Push usa um par de chaves VAPID. Gere com a própria biblioteca do projeto:
+
+```bash
+php -r 'require "vendor/autoload.php"; print_r(Minishlink\WebPush\VAPID::createVapidKeys());'
+```
+
+ou, se preferir Node:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+| Variável | Para que serve |
+|---|---|
+| `VAPID_PUBLIC_KEY` | Chave pública, enviada ao navegador na inscrição. |
+| `VAPID_PRIVATE_KEY` | Chave privada, usada para assinar as notificações. Sigilosa. |
+
+As inscrições dos navegadores ficam em `storage/push-subscriptions.json`, que é gerado em tempo de execução e está no `.gitignore`. Web Push exige HTTPS (ou `localhost`).
+
+### Pagamentos (opcional)
+
+| Variável | Para que serve |
+|---|---|
+| `PAYMENT_PROVIDER` | Provedor de cobrança dos planos. Hoje só `efipay`. |
+| `EFI_PAY_KEY`, `EFI_PAY_SECRET` | Client ID e Client Secret da aplicação na EfiPay. |
+| `EFI_PAY_BASE_URL` | URL da API (homologação ou produção). |
+| `EFI_PAY_NOTIFICATION_URL` | URL pública que recebe os avisos da EfiPay (`/notifications/efipay/_listener`). |
+
+### E-mail (opcional)
+
+`MAIL_*` segue o padrão do Laravel. `RESEND_KEY` é usada se `MAIL_MAILER=resend`.
+
+## Fila
+
+Retransmissões e notificações rodam na fila. Em desenvolvimento:
+
+```bash
+php artisan queue:work
+```
+
+Em produção, mantenha o worker vivo com systemd, Supervisor ou um container dedicado, por exemplo:
+
+```bash
+php artisan queue:work --queue=default --sleep=3 --tries=3 --timeout=50 --max-time=3600
+```
+
+## Testes
+
+Os testes usam `.env.testing` (SQLite em memória, Pusher e Web Push com valores falsos):
+
+```bash
+php artisan test
+# ou
+vendor/bin/phpunit
+```
+
+O workflow `.github/workflows/tests.yml` roda a suíte no GitHub Actions.
+
+## Licença
+
+MIT.
