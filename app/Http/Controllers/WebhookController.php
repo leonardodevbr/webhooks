@@ -105,9 +105,10 @@ class WebhookController extends Controller
 
             $webhook = Webhook::create($requestData);
             if ($webhook) {
-                // Dispara o evento para o Pusher
-                $this->triggerPusherEvent(['id' => $webhook->id], 'new-webhook');
-                $this->webPush->sendNotification($url, $webhook);
+                // Notificações são acessórias: uma falha no Pusher ou no Web Push
+                // não pode devolver 500 para quem enviou o webhook (já foi salvo).
+                $this->notifySafely(fn () => $this->triggerPusherEvent(['id' => $webhook->id], 'new-webhook'), 'pusher', $webhook->id);
+                $this->notifySafely(fn () => $this->webPush->sendNotification($url, $webhook), 'web-push', $webhook->id);
 
                 // Verifica se existem URLs de retransmissão e processa
                 $retransmissionUrls = $url->webhook_retransmission_urls()->get();
@@ -210,9 +211,25 @@ class WebhookController extends Controller
         ];
     }
 
+    private function notifySafely(callable $notify, string $channel, int $webhookId): void
+    {
+        try {
+            $notify();
+        } catch (\Throwable $e) {
+            Log::warning("Falha ao notificar webhook via {$channel}", [
+                'webhook_id' => $webhookId,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
     private function triggerPusherEvent($data, $eventName)
     {
         $config = config('services.pusher');
+
+        if (empty($config['key']) || empty($config['secret']) || empty($config['app_id'])) {
+            return;
+        }
         $pusher = new Pusher(
             $config['key'],
             $config['secret'],

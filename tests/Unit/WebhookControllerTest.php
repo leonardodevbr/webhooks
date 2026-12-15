@@ -119,7 +119,7 @@ class WebhookControllerTest extends TestCase
             'HTTP_Content-Type' => 'application/json'
         ], json_encode(['key' => 'value']));
 
-        $controller = new WebhookController();
+        $controller = app(WebhookController::class);
         $reflection = new ReflectionMethod(WebhookController::class, 'extractRequestData');
         $reflection->setAccessible(true);
 

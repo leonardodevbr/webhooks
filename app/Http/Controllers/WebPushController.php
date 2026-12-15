@@ -26,7 +26,18 @@ class WebPushController extends Controller
 
     public function sendNotification(Url $url, Webhook $webhook)
     {
-        $subscriptionData = json_decode(file_get_contents(storage_path('push-subscriptions.json')), true);
+        $subscriptionFile = storage_path('push-subscriptions.json');
+
+        if (! is_file($subscriptionFile)) {
+            return response()->json(['info' => 'Nenhuma inscrição de push cadastrada.']);
+        }
+
+        $subscriptionData = json_decode(file_get_contents($subscriptionFile), true);
+
+        if (! is_array($subscriptionData)) {
+            return response()->json(['info' => 'Inscrição de push inválida.']);
+        }
+
         $subscription = Subscription::create($subscriptionData);
 
         $webPush = new WebPush([
