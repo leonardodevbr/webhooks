@@ -324,7 +324,7 @@ class WebhookController extends Controller
 
             // Atualiza o status de 'retransmitted' para true
             $webhook->update(['retransmitted' => true]);
-            $this->triggerPusherEvent(['id' => $webhook->id], 'webhook-retransmitted');
+            $this->notifySafely(fn () => $this->triggerPusherEvent(['id' => $webhook->id], 'webhook-retransmitted'), 'pusher', $webhook->id);
 
             return response()->json(['status' => 'success', 'message' => 'Webhook marcado como retransmitido']);
         } catch (\Exception $e) {
@@ -404,7 +404,7 @@ class WebhookController extends Controller
 
             foreach ($retransmissionUrls as $retransmissionUrl) {
                 if (!$retransmissionUrl->is_online) {
-                    $this->triggerPusherEvent(['id' => $webhookId, 'url' => $retransmissionUrl->url], 'local-retransmission');
+                    $this->notifySafely(fn () => $this->triggerPusherEvent(['id' => $webhookId, 'url' => $retransmissionUrl->url], 'local-retransmission'), 'pusher', $webhookId);
                 } else {
                     $queryParams = is_string($webhook->query_params)
                         ? json_decode($webhook->query_params, true)
